@@ -1,0 +1,8 @@
+# временные файлы тестов
+tools/_*/
+
+# OS / редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

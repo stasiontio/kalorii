@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Калории</title>
+<meta name="description" content="Оценка калорий и БЖУ по фото блюда">
+<meta name="theme-color" content="#f7f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Калории">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f7f4ef; --card:#ffffff; --card2:#f0ebe3; --text:#1d1a16; --muted:#7c7469; --line:#e7e0d6;
+  --accent:#f26a1b; --accent-ink:#ffffff;
+  --p:#d9603c; --f:#d6a21e; --c:#5a9e6f; --danger:#d64545;
+  --radius:20px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#121110; --card:#1d1b18; --card2:#282521; --text:#f3eee6; --muted:#9a9186; --line:#2f2b26;
+    --accent:#ff7a2a; --accent-ink:#1a0e05; --p:#e8744f; --f:#e0b13a; --c:#6fb585; --danger:#f06a6a; }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:16px; line-height:1.35; -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent; min-height:100dvh; overscroll-behavior-y:contain;
+}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{-webkit-appearance:none;appearance:none}
+#app{max-width:480px;margin:0 auto;padding:0 16px calc(120px + env(safe-area-inset-bottom))}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:5;
+  margin:0 -16px;padding:env(safe-area-inset-top) 8px 0;height:calc(56px + env(safe-area-inset-top));
+  background:var(--bg);background:color-mix(in srgb,var(--bg) 88%,transparent);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.top-title{font-weight:650;font-size:17px;letter-spacing:-.01em;flex:1;text-align:center}
+.top-side{width:40px;flex:none}
+.icon-btn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--text);flex:none}
+.icon-btn:active{background:var(--card2)}
+.icon-btn:disabled{opacity:.25}
+
+/* day nav */
+.daynav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px}
+.daylabel{font-weight:600;font-size:15px}
+
+/* cards */
+.card{background:var(--card);border-radius:var(--radius);padding:20px;border:1px solid var(--line)}
+.total{text-align:center;padding:24px 20px 20px}
+.total-kcal{display:flex;align-items:baseline;justify-content:center;gap:8px}
+.big{font-size:52px;font-weight:750;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.unit{font-size:17px;color:var(--muted);font-weight:500}
+.mbar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--card2);margin:18px 0 14px}
+.mbar i{display:block;height:100%}
+.mbar .p{background:var(--p)} .mbar .f{background:var(--f)} .mbar .c{background:var(--c)}
+.macros{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.macro{text-align:center}
+.macro-v{display:flex;align-items:center;justify-content:center;gap:5px;font-size:17px;font-variant-numeric:tabular-nums}
+.macro-v b{font-weight:650}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot.p{background:var(--p)} .dot.f{background:var(--f)} .dot.c{background:var(--c)}
+.macro-l{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+/* meals list */
+.h2{font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:26px 4px 10px;display:flex;gap:8px;align-items:center}
+.h2 span{background:var(--card2);border-radius:99px;padding:1px 8px;font-size:12px}
+.meals{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.meal{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px 10px 10px}
+.meal:active{background:var(--card2)}
+.thumb{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:var(--card2)}
+.thumb-empty{display:grid;place-items:center;font-size:22px}
+.meal-mid{flex:1;min-width:0}
+.meal-title{font-weight:600;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meal-sub{font-size:12.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meal-kcal{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;text-align:right;flex:none;line-height:1.15}
+.meal-kcal span{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px}
+
+/* empty */
+.empty{text-align:center;padding:44px 24px 16px;color:var(--muted)}
+.empty-ico{width:72px;height:72px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;margin:0 auto 16px;color:var(--accent)}
+.empty-t{font-weight:650;font-size:17px;color:var(--text);margin-bottom:6px}
+.empty-s{font-size:14px;line-height:1.45}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:16px;font-weight:650;font-size:16px;padding:12px 18px;min-height:48px;transition:transform .06s ease, filter .12s ease}
+.btn svg{width:20px;height:20px;flex:none}
+.btn:active{transform:scale(.985)}
+.btn.big{min-height:54px;font-size:17px;width:100%}
+.btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 20px -10px color-mix(in srgb,var(--accent) 70%,transparent)}
+.btn.primary:active{filter:brightness(.95)}
+.btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--text)}
+.link-btn{color:var(--accent);font-weight:600;font-size:14.5px;padding:8px 4px}
+.link-btn.danger{color:var(--danger)}
+.center{display:block;margin:0 auto;text-align:center}
+.cta-wrap{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:6;display:flex;justify-content:center;pointer-events:none;background:linear-gradient(to top,var(--bg) 62%,transparent)}
+.cta-wrap>*{pointer-events:auto;width:100%;max-width:448px}
+
+/* add screen */
+.photo-box{margin-top:4px;border-radius:22px;overflow:hidden;background:var(--card);border:1.5px dashed var(--line);aspect-ratio:4/3}
+.photo-box.has{border-style:solid;border-color:var(--line)}
+.photo-box img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-pick{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--muted)}
+.photo-pick .ico{width:64px;height:64px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);display:grid;place-items:center;margin-bottom:6px}
+.photo-pick .ico svg{width:30px;height:30px}
+.photo-pick b{color:var(--text);font-size:17px;font-weight:650}
+.photo-pick small{font-size:14px}
+.photo-actions{display:flex;gap:8px;margin-top:10px}
+.photo-actions .btn{flex:1;min-height:44px;font-size:15px;border-radius:14px;padding:8px 12px}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:600;font-size:14.5px;margin:18px 4px 8px}
+.lbl span{font-weight:400;color:var(--muted);font-size:13px}
+.desc,.inp{display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;font-size:16px;line-height:1.35;outline:none;resize:none;color:var(--text)}
+.desc{min-height:80px}
+.desc:focus,.inp:focus{border-color:var(--accent)}
+.desc::placeholder,.inp::placeholder{color:var(--muted);opacity:.8}
+.hint{font-size:13px;color:var(--muted);margin:10px 4px 0;line-height:1.45}
+
+/* edit screen */
+.total.compact{padding:16px 16px 14px}
+.total.compact .big{font-size:40px}
+.total.compact .mbar{margin:12px 0 10px}
+.dish-row{display:flex;gap:12px;align-items:center;margin-top:14px;padding:0 4px}
+.dish-row .thumb{width:64px;height:64px;border-radius:14px}
+.dish-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dish-title,.dish-desc{border:0;background:transparent;outline:none;padding:3px 4px;margin:0 -4px;width:calc(100% + 8px);border-radius:8px;text-overflow:ellipsis}
+.dish-title:focus,.dish-desc:focus{background:var(--card2)}
+.dish-title{font-weight:650;font-size:17px}
+.dish-desc{font-size:16px;color:var(--muted)}
+.re-row{display:flex;justify-content:flex-start;margin-top:4px;padding-left:2px}
+.note{font-size:13px;color:var(--muted);background:var(--card2);border-radius:12px;padding:10px 12px;margin-top:6px;line-height:1.42}
+.items{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-direction:column;gap:8px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:9px 12px 12px}
+.item-top{display:flex;align-items:center;gap:8px}
+.i-name{flex:1;min-width:0;border:0;background:transparent;outline:none;font-weight:600;font-size:16px;padding:4px 6px;margin-left:-6px;border-radius:8px}
+.i-name:focus{background:var(--card2)}
+.i-del{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--muted);flex:none}
+.i-del:active{background:var(--card2);color:var(--danger)}
+.item-bot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap}
+.stepper{display:flex;align-items:center;background:var(--card2);border-radius:12px;padding:2px}
+.stepper button{width:38px;height:38px;border-radius:10px;font-size:20px;font-weight:600;display:grid;place-items:center;color:var(--text);line-height:1}
+.stepper button:active{background:var(--card)}
+.stepper label{display:flex;align-items:baseline;gap:3px;padding:0 2px}
+.i-grams{width:50px;border:0;background:transparent;text-align:right;font-weight:650;font-size:16px;outline:none;font-variant-numeric:tabular-nums;padding:0}
+.i-grams::-webkit-outer-spin-button,.i-grams::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.i-grams{-moz-appearance:textfield}
+.stepper span{font-size:13px;color:var(--muted)}
+.i-macros{text-align:right;line-height:1.3}
+.i-macros b{display:block;font-size:15.5px;font-variant-numeric:tabular-nums;font-weight:700}
+.i-macros span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.i-macros i{font-style:normal}
+.add-item-btn{width:100%;margin-top:10px;border-style:dashed;min-height:46px;font-size:15px;color:var(--text)}
+.add-item{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.add-item input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;outline:none;font-size:16px;color:var(--text)}
+.add-item input:focus{border-color:var(--accent)}
+#newName{flex:2 1 140px}
+#newGrams{flex:1 1 64px;max-width:92px}
+.add-item .btn{border-radius:12px;min-height:44px;padding:10px 14px;font-size:15px;flex:none}
+.del-row{text-align:center;margin-top:12px}
+
+/* overlays */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+@media (min-width:520px){.overlay{align-items:center}}
+.sheet{width:100%;max-width:480px;background:var(--bg);border-radius:24px 24px 0 0;padding:8px 20px calc(18px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
+@media (min-width:520px){.sheet{border-radius:24px;margin:16px}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:4px 0}
+.sheet-head b{font-size:19px}
+.key-row{display:flex;gap:8px}
+.key-row .inp{flex:1;min-width:0}
+.key-row .btn{border-radius:14px;padding:0 14px;min-height:46px;font-size:14px;flex:none;font-weight:600}
+.sheet .btn.big{margin-top:16px}
+.overlay.loading{flex-direction:column;gap:14px;align-items:center;color:#fff;background:rgba(0,0,0,.55);z-index:30;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.loading-t{font-weight:600;font-size:16px;text-align:center;padding:0 24px}
+.spinner{width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:#2a2622;color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:40;max-width:calc(100% - 40px);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25);width:max-content}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* ================= константы ================= */
+const LS_KEY = 'kalorii.v1';
+const API_URL = 'https://api.deepseek.com/chat/completions';
+const DEFAULT_MODEL = 'deepseek-flash';
+
+const PROMPT_ESTIMATE = `Ты — опытный нутрициолог. Оцени калорийность и БЖУ блюда по фотографии и краткому описанию пользователя.
+
+Ответь ТОЛЬКО валидным JSON (без markdown и пояснений) строго такой структуры:
+{"dish":"название блюда","note":"одно короткое предложение о главном допущении","items":[{"name":"компонент","grams":180,"kcal_per_100g":110,"protein_per_100g":6,"fat_per_100g":2,"carbs_per_100g":19}]}
+
+Правила:
+1. Разбей блюдо на отдельные компоненты, которые пользователь сможет поправить по отдельности: гарнир, мясо или рыба, овощи, соус, масло для жарки, хлеб, напиток и т.п. Обычно 1–6 компонентов. Не включай соль, перец, воду и другую нулевую мелочь.
+2. grams — вес каждого компонента в готовом виде на фото (столько, сколько реально съедят). Оценивай масштаб по тарелке, приборам, руке, упаковке, текстуре продуктов. Если в описании указан вес или количество — используй его. Для напитков 1 мл ≈ 1 г.
+3. Учитывай типично невидимое: масло на сковороде, заправку, майонез, сахар в чае или кофе, если это следует из описания или вида блюда. Не преувеличивай: масла обычно 5–15 г на порцию.
+4. kcal_per_100g и БЖУ на 100 г — усреднённые справочные значения именно для этого готового продукта (варёного, жареного и т.д.). Масло для жарки указывай отдельным компонентом, а не внутри продукта.
+5. Названия компонентов — коротко, по-русски: «гречка варёная», «куриная котлета», «подсолнечное масло».
+6. Все числовые поля — положительные числа, не строки. Если на фото не еда, верни "items": [] и объясни причину в note.
+7. Значения должны быть согласованы: 4×белки + 4×углеводы + 9×жиры ≈ ккал на 100 г (отклонение до 15%). Ориентиры: у овощных супов и бульонов жиров 1–4 г на 100 г, у круп и гарниров 0.5–3 г, у мяса и рыбы 5–25 г, у соусов и масел — по составу. Перепроверь жиры: это самая частая ошибка.`;
+
+const PROMPT_PRODUCT = `Ты — нутрициолог. Оцени пищевую ценность продукта или блюда на 100 г в готовом виде (усреднённые справочные данные). Ответь ТОЛЬКО валидным JSON без markdown: {"name":"краткое название","kcal_per_100g":число,"protein_per_100g":число,"fat_per_100g":число,"carbs_per_100g":число}`;
+
+const ICON = {
+  gear: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  left: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  right: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+  image: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  x: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>'
+};
+
+/* ================= утилиты ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Math.round(Number(n) || 0).toLocaleString('ru-RU');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const num = v => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
+const r1 = n => Math.round(num(n) * 10) / 10;
+
+function dstr(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function parseD(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDays(s, n) { const d = parseD(s); d.setDate(d.getDate() + n); return dstr(d); }
+function dayTitle(s) {
+  if (s === dstr()) return 'Сегодня';
+  if (s === addDays(dstr(), -1)) return 'Вчера';
+  const d = parseD(s);
+  const wd = d.toLocaleDateString('ru-RU', { weekday: 'short' });
+  const md = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  const y = d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '';
+  return `${wd}, ${md}${y}`;
+}
+function timeOf(ts) { return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); }
+
+/* ================= состояние ================= */
+function defaultState() { return { apiKey: '', model: DEFAULT_MODEL, meals: [] }; }
+let state = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (s && Array.isArray(s.meals)) return Object.assign(defaultState(), s);
+  } catch (e) {}
+  return defaultState();
+})();
+function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { toast('Не удалось сохранить на устройстве'); } }
+
+/* фото блюд — в IndexedDB, чтобы не упираться в лимит localStorage */
+let _db = null;
+function db() {
+  if (_db) return _db;
+  _db = new Promise((res, rej) => {
+    const r = indexedDB.open('kalorii', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return _db;
+}
+/* страховка: если IndexedDB недоступна или зависла, приложение всё равно работает (просто без сохранения фото) */
+function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('idb timeout')), ms))]); }
+async function photoGet(id) {
+  try {
+    const d = await withTimeout(db(), 1500);
+    return await withTimeout(new Promise((res, rej) => { const q = d.transaction('photos').objectStore('photos').get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }), 1500);
+  } catch (e) { return null; }
+}
+async function photoPut(id, data) {
+  try {
+    const d = await withTimeout(db(), 1500);
+    await withTimeout(new Promise((res, rej) => { const tx = d.transaction('photos', 'readwrite'); tx.objectStore('photos').put(data, id); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }), 3000);
+  } catch (e) {}
+}
+async function photoDel(id) {
+  try {
+    const d = await withTimeout(db(), 1500);
+    await withTimeout(new Promise((res, rej) => { const tx = d.transaction('photos', 'readwrite'); tx.objectStore('photos').delete(id); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }), 3000);
+  } catch (e) {}
+}
+
+const photos = new Map();        // id -> dataURL (resized JPEG)
+let route = { screen: 'home', date: dstr() };
+let draft = null;                // редактируемое блюдо
+let settingsOpen = false;
+let addBoxOpen = false;
+
+/* ================= расчёты ================= */
+function calcItem(it) {
+  const g = (Number(it.grams) || 0) / 100;
+  const p = it.per100 || {};
+  return { k: (p.kcal || 0) * g, p: (p.p || 0) * g, f: (p.f || 0) * g, c: (p.c || 0) * g };
+}
+function calcItems(items) {
+  const t = { k: 0, p: 0, f: 0, c: 0 };
+  for (const it of items || []) { const x = calcItem(it); t.k += x.k; t.p += x.p; t.f += x.f; t.c += x.c; }
+  return t;
+}
+function mealsOfDay(date) { return state.meals.filter(m => m.date === date).sort((a, b) => a.ts - b.ts); }
+
+function macro(cls, label, val) {
+  return `<div class="macro"><div class="macro-v"><i class="dot ${cls}"></i><b data-m="${cls}">${fmt(val)}</b> г</div><div class="macro-l">${label}</div></div>`;
+}
+function macroBar(t, id) {
+  const pk = t.p * 4, fk = t.f * 9, ck = t.c * 4, s = pk + fk + ck;
+  const idAttr = id ? ` id="${id}"` : '';
+  if (s <= 0) return `<div class="mbar"${idAttr}></div>`;
+  return `<div class="mbar"${idAttr}><i class="p" style="width:${(pk / s * 100).toFixed(1)}%"></i><i class="f" style="width:${(fk / s * 100).toFixed(1)}%"></i><i class="c" style="width:${(ck / s * 100).toFixed(1)}%"></i></div>`;
+}
+
+/* ================= toast / загрузка ================= */
+let toastT;
+function toast(msg, ms) {
+  const el = $('#toast'); if (!el) return;
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms || 2600);
+}
+function isLoading() { return !!document.getElementById('loading'); }
+function showLoading(text) {
+  if (isLoading()) return;
+  const d = document.createElement('div');
+  d.id = 'loading'; d.className = 'overlay loading';
+  d.innerHTML = `<div class="spinner"></div><div class="loading-t">${esc(text)}</div>`;
+  document.body.appendChild(d);
+}
+function hideLoading() { const el = document.getElementById('loading'); if (el) el.remove(); }
+
+/* ================= API ================= */
+class AppError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
+function handleErr(e) {
+  if (e && e.code === 'NO_KEY') { settingsOpen = true; renderSettings(); toast('Сначала укажи API-ключ DeepSeek', 4000); return; }
+  toast((e && e.message) ? e.message : 'Что-то пошло не так. Попробуй ещё раз.', 4500);
+}
+function parseJsonLoose(txt) {
+  let s = String(txt || '').trim();
+  s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { return JSON.parse(s); } catch (e) {}
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) {} }
+  throw new AppError('Модель вернула непонятный ответ. Попробуй ещё раз.');
+}
+async function callDeepSeek(messages) {
+  const key = (state.apiKey || '').trim();
+  if (!key) throw new AppError('Укажи API-ключ DeepSeek в настройках', 'NO_KEY');
+  const model = (state.model || '').trim() || DEFAULT_MODEL;
+  let r;
+  try {
+    r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({ model, messages, temperature: 0.2, response_format: { type: 'json_object' }, thinking: { type: 'disabled' } })
+    });
+  } catch (e) { throw new AppError('Нет связи с DeepSeek. Проверь интернет и попробуй ещё раз.'); }
+  if (!r.ok) {
+    let detail = ''; try { detail = (await r.text()).slice(0, 300); } catch (e) {}
+    if (r.status === 401) throw new AppError('Ключ не подошёл (401). Проверь API-ключ в настройках.');
+    if (r.status === 402) throw new AppError('На балансе DeepSeek закончились средства (402).');
+    if (r.status === 429) throw new AppError('Слишком много запросов (429). Подожди немного.');
+    if (r.status === 400 && /model/i.test(detail)) throw new AppError('Модель недоступна (400). Проверь название модели в настройках.');
+    throw new AppError('Ошибка DeepSeek (' + r.status + ').' + (detail ? ' ' + detail.slice(0, 140) : ''));
+  }
+  const data = await r.json();
+  const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+  return parseJsonLoose(msg ? msg.content : '');
+}
+
+function toItem(o, fallbackName) {
+  o = o || {};
+  const g = num(o.grams);
+  let p = r1(o.protein_per_100g ?? o.protein), f = r1(o.fat_per_100g ?? o.fat), c = r1(o.carbs_per_100g ?? o.carbs ?? o.carb);
+  let k = r1(o.kcal_per_100g ?? o.kcal);
+  if (!k && (p || f || c)) k = r1(4 * p + 4 * c + 9 * f);
+  return {
+    name: (String(o.name || fallbackName || '').trim() || 'Продукт').slice(0, 60),
+    grams: g > 0 ? Math.max(1, Math.round(g)) : 0,
+    per100: { kcal: k, p, f, c }
+  };
+}
+
+async function estimateDish({ photo, desc }) {
+  const text = PROMPT_ESTIMATE + '\n\nОписание пользователя: ' + ((desc || '').trim() || '(не указано)');
+  const content = [{ type: 'text', text }];
+  if (photo) content.push({ type: 'image_url', image_url: { url: photo } });
+  const j = await callDeepSeek([{ role: 'user', content }]);
+  const items = (Array.isArray(j.items) ? j.items : []).map(o => toItem(o)).filter(it => it.grams > 0);
+  if (!items.length) throw new AppError(j.note ? String(j.note).slice(0, 200) : 'На фото не удалось разглядеть еду. Попробуй другое фото или опиши блюдо словами.');
+  return {
+    title: (String(j.dish || '').trim() || items.slice(0, 2).map(i => i.name).join(', ')).slice(0, 60),
+    note: String(j.note || '').trim().slice(0, 220),
+    items
+  };
+}
+async function estimateProduct(name) {
+  const j = await callDeepSeek([{ role: 'user', content: PROMPT_PRODUCT + '\n\nПродукт: ' + name }]);
+  const it = toItem(Object.assign({}, j, { name: j.name || name, grams: 100 }));
+  const p = it.per100;
+  if (!p.kcal && !p.p && !p.f && !p.c) throw new AppError('Не получилось оценить этот продукт. Попробуй назвать иначе.');
+  return p;
+}
+
+/* ================= фото ================= */
+function loadImg(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('bad image')); im.src = src; }); }
+function readFileAsDataURL(file) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(file); }); }
+async function preparePhoto(file) {
+  const raw = await readFileAsDataURL(file);
+  const im = await loadImg(raw);
+  const w0 = im.naturalWidth, h0 = im.naturalHeight;
+  if (!w0 || !h0) throw new Error('bad image');
+  const s = Math.min(1, 1024 / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * s)), h = Math.max(1, Math.round(h0 * s));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(im, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', 0.82);
+}
+
+/* ================= экраны ================= */
+function render() {
+  const app = $('#app');
+  if (route.screen === 'home') app.innerHTML = homeHTML();
+  else if (route.screen === 'add') app.innerHTML = addHTML();
+  else if (route.screen === 'edit') app.innerHTML = editHTML();
+  bindScreen();
+  renderSettings();
+}
+function bindScreen() {
+  if (route.screen === 'home') bindHome();
+  else if (route.screen === 'add') bindAdd();
+  else if (route.screen === 'edit') bindEdit();
+}
+
+/* ---------- главный экран ---------- */
+function homeHTML() {
+  const meals = mealsOfDay(route.date);
+  const t = calcItems(meals.flatMap(m => m.items));
+  const isToday = route.date === dstr();
+  const canNext = route.date < dstr();
+  const rows = meals.map(m => {
+    const ph = photos.get(m.id);
+    const mt = calcItems(m.items);
+    return `<li><button class="meal" data-open="${m.id}">
+      ${ph ? `<img class="thumb" src="${ph}" alt="">` : `<div class="thumb thumb-empty">🍽</div>`}
+      <div class="meal-mid">
+        <div class="meal-title">${esc(m.title)}</div>
+        <div class="meal-sub">${timeOf(m.ts)} · Б ${fmt(mt.p)} · Ж ${fmt(mt.f)} · У ${fmt(mt.c)}</div>
+      </div>
+      <div class="meal-kcal">${fmt(mt.k)}<span>ккал</span></div>
+    </button></li>`;
+  }).join('');
+  return `
+  <header class="top">
+    <div class="top-side"></div>
+    <div class="top-title">Калории</div>
+    <button class="icon-btn" data-settings aria-label="Настройки">${ICON.gear}</button>
+  </header>
+  <div class="daynav">
+    <button class="icon-btn" data-day="-1" aria-label="Предыдущий день">${ICON.left}</button>
+    <div class="daylabel">${esc(dayTitle(route.date))}</div>
+    <button class="icon-btn" data-day="1" aria-label="Следующий день" ${canNext ? '' : 'disabled'}>${ICON.right}</button>
+  </div>
+  <section class="card total">
+    <div class="total-kcal"><span class="big">${fmt(t.k)}</span><span class="unit">ккал</span></div>
+    ${macroBar(t)}
+    <div class="macros">
+      ${macro('p', 'Белки', t.p)}${macro('f', 'Жиры', t.f)}${macro('c', 'Углеводы', t.c)}
+    </div>
+  </section>
+  ${meals.length
+    ? `<h2 class="h2">Блюда <span>${meals.length}</span></h2><ul class="meals">${rows}</ul>`
+    : `<div class="empty">
+        <div class="empty-ico">${ICON.camera}</div>
+        <div class="empty-t">${isToday ? 'Сегодня ещё пусто' : 'За этот день ничего нет'}</div>
+        <div class="empty-s">Сфоткай блюдо, опиши парой слов — оценю калории и БЖУ.</div>
+      </div>`}
+  <div class="cta-wrap"><button class="btn primary big" data-add><span style="display:grid">${ICON.plus}</span> Добавить блюдо</button></div>`;
+}
+function bindHome() {
+  const app = $('#app');
+  $('[data-settings]', app).onclick = () => { settingsOpen = true; renderSettings(); };
+  $$('[data-add]', app).forEach(b => b.onclick = startAdd);
+  $$('[data-open]', app).forEach(b => b.onclick = () => openMeal(b.dataset.open));
+  $$('[data-day]', app).forEach(b => b.onclick = () => { route.date = addDays(route.date, Number(b.dataset.day)); render(); });
+}
+function startAdd() {
+  draft = { isNew: true, photo: null, desc: '', title: '', note: '', items: [] };
+  addBoxOpen = false;
+  route = { screen: 'add' };
+  render();
+}
+function openMeal(id) {
+  const m = state.meals.find(x => x.id === id); if (!m) return;
+  draft = {
+    isNew: false, id: m.id, ts: m.ts, date: m.date, photo: photos.get(m.id) || null,
+    desc: m.desc || '', title: m.title || '', note: m.note || '',
+    items: m.items.map(it => ({ name: it.name, grams: it.grams, per100: Object.assign({}, it.per100) }))
+  };
+  addBoxOpen = false;
+  route = { screen: 'edit' };
+  render();
+}
+
+/* ---------- экран добавления ---------- */
+function addHTML() {
+  const p = draft.photo;
+  return `
+  <header class="top">
+    <button class="icon-btn" data-back aria-label="Назад">${ICON.left}</button>
+    <div class="top-title">Новое блюдо</div><div class="top-side"></div>
+  </header>
+  <div class="photo-box ${p ? 'has' : ''}">
+    ${p
+      ? `<img src="${p}" alt="Фото блюда">`
+      : `<button class="photo-pick" data-pick="cam"><span class="ico">${ICON.camera}</span><b>Сфоткай блюдо</b><small>или выбери из галереи</small></button>`}
+  </div>
+  <div class="photo-actions">
+    <button class="btn ghost" data-pick="cam">${ICON.camera}${p ? 'Переснять' : 'Камера'}</button>
+    <button class="btn ghost" data-pick="gal">${ICON.image}${p ? 'Другое фото' : 'Галерея'}</button>
+  </div>
+  <label class="lbl" for="desc">Описание <span>кратко, необязательно</span></label>
+  <textarea id="desc" class="desc" rows="2" maxlength="300" placeholder="Например: гречка с куриной котлетой, рядом ложка для масштаба">${esc(draft.desc)}</textarea>
+  <div class="hint">Если знаешь вес или количество — напиши («2 котлеты», «полтарелки»). Для масштаба положи рядом ложку или вилку.</div>
+  <button class="btn primary big" data-estimate style="margin-top:18px">Оценить</button>
+  <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+  <input type="file" id="fileGal" accept="image/*" hidden>`;
+}
+function bindAdd() {
+  const app = $('#app');
+  const cam = $('#fileCam', app), gal = $('#fileGal', app);
+  $('[data-back]', app).onclick = () => { draft = null; route = { screen: 'home', date: dstr() }; render(); };
+  $$('[data-pick="cam"]', app).forEach(b => b.onclick = () => cam.click());
+  $$('[data-pick="gal"]', app).forEach(b => b.onclick = () => gal.click());
+  const ta = $('#desc', app);
+  if (ta) ta.oninput = () => { draft.desc = ta.value; };
+  const onFile = async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    if (ta) draft.desc = ta.value;
+    if (isLoading()) return;
+    showLoading('Готовлю фото…');
+    try { draft.photo = await preparePhoto(f); hideLoading(); render(); }
+    catch (err) { hideLoading(); toast('Не получилось открыть это фото. Попробуй снять заново или выбрать другое.', 4000); }
+  };
+  cam.onchange = onFile; gal.onchange = onFile;
+  $('[data-estimate]', app).onclick = async () => {
+    if (ta) draft.desc = ta.value;
+    if (!draft.photo && !draft.desc.trim()) { toast('Сфоткай блюдо или хотя бы опиши его словами'); return; }
+    if (isLoading()) return;
+    showLoading(draft.photo ? 'Смотрю на фото…' : 'Считаю по описанию…');
+    try {
+      const r = await estimateDish({ photo: draft.photo, desc: draft.desc });
+      Object.assign(draft, r);
+      hideLoading();
+      addBoxOpen = false;
+      route = { screen: 'edit' };
+      render();
+    } catch (err) { hideLoading(); handleErr(err); }
+  };
+}
+
+/* ---------- экран проверки и правки ---------- */
+function itemRowHTML(it, i) {
+  const x = calcItem(it);
+  return `<li class="item" data-i="${i}">
+    <div class="item-top">
+      <input class="i-name" value="${esc(it.name)}" maxlength="60" aria-label="Название продукта">
+      <button class="i-del" data-del="${i}" aria-label="Убрать продукт">${ICON.x}</button>
+    </div>
+    <div class="item-bot">
+      <div class="stepper">
+        <button data-step="-10" aria-label="Минус 10 грамм">−</button>
+        <label><input class="i-grams" type="number" inputmode="numeric" min="0" step="1" value="${Math.round(it.grams)}" aria-label="Граммы"><span>г</span></label>
+        <button data-step="10" aria-label="Плюс 10 грамм">+</button>
+      </div>
+      <div class="i-macros"><b data-out="k">${fmt(x.k)} ккал</b><span>Б <i data-out="p">${fmt(x.p)}</i> · Ж <i data-out="f">${fmt(x.f)}</i> · У <i data-out="c">${fmt(x.c)}</i></span></div>
+    </div>
+  </li>`;
+}
+function editHTML() {
+  const t = calcItems(draft.items);
+  return `
+  <header class="top">
+    <button class="icon-btn" data-back aria-label="Назад">${ICON.left}</button>
+    <div class="top-title">${draft.isNew ? 'Проверь и поправь' : 'Блюдо'}</div><div class="top-side"></div>
+  </header>
+  <section class="card total compact">
+    <div class="total-kcal"><span class="big" id="totK">${fmt(t.k)}</span><span class="unit">ккал</span></div>
+    ${macroBar(t, 'editBar')}
+    <div class="macros">${macro('p', 'Белки', t.p)}${macro('f', 'Жиры', t.f)}${macro('c', 'Углеводы', t.c)}</div>
+  </section>
+  <div class="dish-row">
+    ${draft.photo ? `<img class="thumb" src="${draft.photo}" alt="">` : ''}
+    <div class="dish-fields">
+      <input class="dish-title" id="dTitle" value="${esc(draft.title)}" placeholder="Название блюда" maxlength="60" aria-label="Название блюда">
+      <input class="dish-desc" id="dDesc" value="${esc(draft.desc)}" placeholder="Описание (для переоценки)" maxlength="300" aria-label="Описание">
+    </div>
+  </div>
+  <div class="re-row"><button class="link-btn" data-reestimate>${ICON.refresh} ${draft.photo ? 'Переоценить по фото и описанию' : 'Оценить заново по описанию'}</button></div>
+  ${draft.note ? `<div class="note">Допущение ИИ: ${esc(draft.note)}</div>` : ''}
+  <ul class="items" id="items">${draft.items.map((it, i) => itemRowHTML(it, i)).join('')}</ul>
+  <button class="btn ghost add-item-btn" data-toggle-add>＋ Добавить продукт</button>
+  <div class="add-item" id="addItem" ${addBoxOpen ? '' : 'hidden'}>
+    <input id="newName" placeholder="Например: хлеб" maxlength="60" autocomplete="off">
+    <input id="newGrams" type="number" inputmode="numeric" min="1" step="10" value="100" aria-label="Граммы">
+    <button class="btn primary" data-add-item>Посчитать</button>
+  </div>
+  ${!draft.isNew ? `<div class="del-row"><button class="link-btn danger" data-delete-meal>Удалить блюдо</button></div>` : ''}
+  <div class="cta-wrap"><button class="btn primary big" data-save>Сохранить</button></div>`;
+}
+function refreshEdit() {
+  const t = calcItems(draft.items);
+  const kEl = $('#totK'); if (kEl) kEl.textContent = fmt(t.k);
+  for (const cls of ['p', 'f', 'c']) { const el = $(`#app [data-m="${cls}"]`); if (el) el.textContent = fmt(t[cls]); }
+  const bar = $('#editBar'); if (bar) bar.outerHTML = macroBar(t, 'editBar');
+  $$('#items .item').forEach(li => {
+    const it = draft.items[Number(li.dataset.i)]; if (!it) return;
+    const x = calcItem(it);
+    li.querySelector('[data-out="k"]').textContent = fmt(x.k) + ' ккал';
+    for (const cls of ['p', 'f', 'c']) li.querySelector(`[data-out="${cls}"]`).textContent = fmt(x[cls]);
+  });
+}
+function bindEdit() {
+  const app = $('#app');
+  const rerenderKeepScroll = () => {
+    const y = window.scrollY;
+    render();
+    requestAnimationFrame(() => window.scrollTo(0, y));
+    if (addBoxOpen) { const n = $('#newName'); if (n) n.focus(); }
+  };
+  $('[data-back]', app).onclick = () => {
+    const d = draft.isNew ? dstr() : draft.date;
+    draft = null; addBoxOpen = false; route = { screen: 'home', date: d }; render();
+  };
+  $('#dTitle', app).oninput = e => { draft.title = e.target.value; };
+  $('#dDesc', app).oninput = e => { draft.desc = e.target.value; };
+
+  $$('.i-name', app).forEach(inp => inp.oninput = () => { draft.items[Number(inp.closest('.item').dataset.i)].name = inp.value; });
+  $$('.i-grams', app).forEach(inp => {
+    inp.oninput = () => {
+      const it = draft.items[Number(inp.closest('.item').dataset.i)];
+      it.grams = Math.max(0, Number(inp.value) || 0);
+      refreshEdit();
+    };
+    inp.onblur = () => { const it = draft.items[Number(inp.closest('.item').dataset.i)]; inp.value = Math.round(it.grams) || 0; };
+  });
+  $$('[data-step]', app).forEach(b => b.onclick = () => {
+    const li = b.closest('.item'), it = draft.items[Number(li.dataset.i)];
+    it.grams = Math.max(0, Math.round(it.grams) + Number(b.dataset.step));
+    li.querySelector('.i-grams').value = Math.round(it.grams);
+    refreshEdit();
+  });
+  $$('[data-del]', app).forEach(b => b.onclick = () => { draft.items.splice(Number(b.dataset.del), 1); rerenderKeepScroll(); });
+
+  const addBox = $('#addItem', app);
+  $('[data-toggle-add]', app).onclick = () => {
+    addBoxOpen = addBox.hidden;
+    addBox.hidden = !addBoxOpen;
+    if (addBoxOpen) $('#newName', app).focus();
+  };
+  const doAdd = async () => {
+    const name = $('#newName', app).value.trim();
+    const grams = Math.max(1, Math.round(Number($('#newGrams', app).value) || 0));
+    if (!name) { toast('Напиши название продукта'); return; }
+    if (isLoading()) return;
+    showLoading('Считаю «' + name + '»…');
+    try {
+      const per100 = await estimateProduct(name);
+      draft.items.push({ name, grams, per100 });
+      addBoxOpen = true;
+      hideLoading(); rerenderKeepScroll();
+    } catch (err) { hideLoading(); handleErr(err); }
+  };
+  $('[data-add-item]', app).onclick = doAdd;
+  $('#newGrams', app).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doAdd(); } };
+  $('#newName', app).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#newGrams', app).focus(); } };
+
+  $('[data-reestimate]', app).onclick = async () => {
+    if (draft.items.length && !confirm('Заменить текущий список продуктов новой оценкой ИИ?')) return;
+    if (!draft.photo && !draft.desc.trim()) { toast('Нет ни фото, ни описания'); return; }
+    if (isLoading()) return;
+    showLoading(draft.photo ? 'Смотрю на фото…' : 'Считаю по описанию…');
+    try {
+      const r = await estimateDish({ photo: draft.photo, desc: draft.desc });
+      draft.title = r.title; draft.note = r.note; draft.items = r.items;
+      addBoxOpen = false;
+      hideLoading(); rerenderKeepScroll(); toast('Готово — проверь, что получилось');
+    } catch (err) { hideLoading(); handleErr(err); }
+  };
+
+  const del = $('[data-delete-meal]', app);
+  if (del) del.onclick = () => {
+    if (!confirm('Удалить блюдо?')) return;
+    const d = draft.date, id = draft.id;
+    state.meals = state.meals.filter(m => m.id !== id);
+    photos.delete(id); photoDel(id); save(); // фото удаляем в фоне, интерфейс не ждёт IndexedDB
+    draft = null; addBoxOpen = false; route = { screen: 'home', date: d }; render();
+  };
+
+  $('[data-save]', app).onclick = saveDraft;
+}
+function cleanItem(it) {
+  const p = it.per100 || {};
+  return {
+    name: (String(it.name || '').trim() || 'Продукт').slice(0, 60),
+    grams: Math.round(Math.max(0, Number(it.grams) || 0)),
+    per100: { kcal: r1(p.kcal), p: r1(p.p), f: r1(p.f), c: r1(p.c) }
+  };
+}
+function saveDraft() {
+  if (!draft || isLoading()) return;
+  draft.items = draft.items.filter(it => Number(it.grams) > 0);
+  if (!draft.items.length) { toast('Оставь хотя бы один продукт с весом больше нуля'); return; }
+  const items = draft.items.map(cleanItem);
+  const title = ((draft.title || '').trim() || items.slice(0, 2).map(i => i.name).join(', ')).slice(0, 60);
+  const desc = (draft.desc || '').trim();
+  if (draft.isNew) {
+    const id = uid();
+    const meal = { id, ts: Date.now(), date: dstr(), title, desc, note: draft.note || '', items };
+    state.meals.push(meal);
+    if (draft.photo) { photos.set(id, draft.photo); photoPut(id, draft.photo); } // фото пишется в фоне, сохранение блюда не ждёт IndexedDB
+    save(); draft = null; addBoxOpen = false; route = { screen: 'home', date: meal.date }; render();
+    toast('Записал: ' + fmt(calcItems(meal.items).k) + ' ккал');
+  } else {
+    const m = state.meals.find(x => x.id === draft.id);
+    if (!m) { toast('Блюдо не найдено'); return; }
+    m.title = title; m.desc = desc; m.note = draft.note || ''; m.items = items;
+    save(); const d = m.date; draft = null; addBoxOpen = false; route = { screen: 'home', date: d }; render();
+  }
+}
+
+/* ================= настройки ================= */
+function exportData() {
+  const blob = new Blob([JSON.stringify(Object.assign({ app: 'kalorii', exportedAt: new Date().toISOString() }, state), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'kalorii-' + dstr() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function renderSettings() {
+  const old = document.getElementById('settings');
+  if (!settingsOpen) { if (old) old.remove(); return; }
+  const html = `<div class="overlay" id="settings">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Настройки">
+      <div class="sheet-head"><b>Настройки</b><button class="icon-btn" data-close-settings aria-label="Закрыть">${ICON.x}</button></div>
+      <label class="lbl" for="apiKey">API-ключ DeepSeek</label>
+      <div class="key-row">
+        <input id="apiKey" class="inp" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sk-…" value="${esc(state.apiKey)}">
+        <button class="btn ghost" id="toggleKey" type="button">Показать</button>
+      </div>
+      <label class="lbl" for="model">Модель</label>
+      <input id="model" class="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(state.model || DEFAULT_MODEL)}">
+      <div class="hint">Ключ хранится только на этом устройстве, запросы уходят напрямую в api.deepseek.com. Взять ключ: platform.deepseek.com → API keys. Модель с поддержкой фото — deepseek-flash.</div>
+      <button class="btn primary big" data-save-settings>Готово</button>
+      <button class="link-btn center" data-export>Скачать копию данных (JSON)</button>
+    </div>
+  </div>`;
+  if (old) old.outerHTML = html; else document.body.insertAdjacentHTML('beforeend', html);
+  const s = document.getElementById('settings');
+  s.addEventListener('click', e => { if (e.target === s) { settingsOpen = false; renderSettings(); } });
+  $('[data-close-settings]', s).onclick = () => { settingsOpen = false; renderSettings(); };
+  $('#toggleKey', s).onclick = () => {
+    const i = $('#apiKey', s); const show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    $('#toggleKey', s).textContent = show ? 'Скрыть' : 'Показать';
+  };
+  $('[data-save-settings]', s).onclick = () => {
+    state.apiKey = $('#apiKey', s).value.trim();
+    state.model = $('#model', s).value.trim() || DEFAULT_MODEL;
+    save(); settingsOpen = false; renderSettings();
+    toast(state.apiKey ? 'Сохранил' : 'Ключ пустой — оценка работать не будет');
+  };
+  $('[data-export]', s).onclick = exportData;
+}
+
+/* ================= запуск ================= */
+async function boot() {
+  try {
+    await withTimeout(Promise.all(state.meals.map(async m => { const p = await photoGet(m.id); if (p) photos.set(m.id, p); })), 1600);
+  } catch (e) {}
+  render();
+  if (!state.apiKey) { settingsOpen = true; renderSettings(); }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+boot();
+</script>
+</body>
+</html>
